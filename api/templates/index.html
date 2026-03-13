@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parallax Depth API</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            padding: 20px;
+        }
+        
+        .container {
+            text-align: center;
+            padding: 20px;
+            width: 100%;
+            max-width: 600px;
+        }
+        
+        h1 {
+            font-size: 3rem;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #e94560, #0f3460);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .subtitle {
+            font-size: 1.2rem;
+            color: #a0a0a0;
+            margin-bottom: 40px;
+        }
+        
+        .card {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        
+        .upload-area {
+            border: 2px dashed rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            padding: 30px 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-area:hover {
+            border-color: #e94560;
+            background: rgba(233, 69, 96, 0.1);
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 15px;
+        }
+        
+        .upload-text {
+            color: #a0a0a0;
+        }
+        
+        .layers-select {
+            margin-top: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 10px;
+            color: #a0a0a0;
+        }
+        
+        select {
+            padding: 10px 20px;
+            font-size: 1rem;
+            border-radius: 5px;
+            border: none;
+            background: rgba(255, 255, 255, 0.9);
+            color: #1a1a2e;
+            cursor: pointer;
+        }
+        
+        .btn {
+            background: #e94560;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 1rem;
+            border-radius: 25px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s ease;
+            width: 100%;
+            max-width: 300px;
+        }
+        
+        .btn:hover {
+            background: #ff6b6b;
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(233, 69, 96, 0.3);
+        }
+        
+        .btn:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .status {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+        }
+        
+        .status.loading {
+            display: block;
+            background: rgba(255, 193, 7, 0.2);
+            color: #ffc107;
+        }
+        
+        .status.success {
+            display: block;
+            background: rgba(40, 167, 69, 0.2);
+            color: #28a745;
+        }
+        
+        .status.error {
+            display: block;
+            background: rgba(220, 53, 69, 0.2);
+            color: #dc3545;
+        }
+        
+        .preview-container {
+            margin-top: 20px;
+            display: none;
+        }
+        
+        .preview-container.show {
+            display: block;
+        }
+        
+        .preview-img {
+            max-width: 100%;
+            border-radius: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .download-link {
+            display: inline-block;
+            background: #28a745;
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+            text-decoration: none;
+            margin-top: 10px;
+        }
+        
+        .download-link:hover {
+            background: #218838;
+        }
+        
+        .api-info {
+            margin-top: 30px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+        
+        .api-info a {
+            color: #e94560;
+            text-decoration: none;
+        }
+        
+        .api-info a:hover {
+            text-decoration: underline;
+        }
+        
+        /* Parallax viewer styles */
+        .parallax-container {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+            overflow: hidden;
+            z-index: 1000;
+        }
+        
+        .parallax-container.show {
+            display: block;
+        }
+        
+        #parallax-scene {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .parallax-layer {
+            position: absolute;
+            inset: 0;
+            width: 110%;
+            height: 110%;
+            left: -5%;
+            top: -5%;
+            background-size: cover;
+            background-position: center;
+            will-change: transform;
+        }
+        
+        #parallax-ui {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 99;
+        }
+        
+        #parallax-ui button {
+            padding: 10px 20px;
+            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: #fff;
+            border-radius: 20px;
+            cursor: pointer;
+            font-size: 13px;
+            backdrop-filter: blur(10px);
+        }
+        
+        #parallax-status {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: rgba(255,255,255,0.5);
+            letter-spacing: .1em;
+        }
+        
+        .view-toggle {
+            margin-top: 15px;
+        }
+        
+        .view-toggle button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        
+        .view-toggle button.active {
+            background: #0056b3;
+        }
+        
+        @media (max-width: 480px) {
+            h1 {
+                font-size: 2rem;
+            }
+            .subtitle {
+                font-size: 1rem;
+            }
+            .card {
+                padding: 15px;
+            }
+            .btn {
+                padding: 12px 24px;
+                font-size: 0.9rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Parallax Depth</h1>
+        <p class="subtitle">Convert any image into a gyroscope-animated parallax wallpaper</p>
+        
+        <div class="card">
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon">📷</div>
+                <p class="upload-text">Click to upload an image</p>
+                <input type="file" id="fileInput" accept="image/*">
+            </div>
+            
+            <div class="layers-select">
+                <label for="layers">Number of layers:</label>
+                <select id="layers">
+                    <option value="3">3 layers</option>
+                    <option value="5" selected>5 layers</option>
+                    <option value="7">7 layers</option>
+                    <option value="10">10 layers</option>
+                </select>
+            </div>
+            
+            <button class="btn" id="processBtn" disabled>Process Image</button>
+            
+            <div class="status" id="status"></div>
+            
+            <div class="preview-container" id="previewContainer">
+                <img id="previewImg" class="preview-img" alt="Depth Preview">
+                <div class="view-toggle">
+                    <button id="depthBtn" class="active">Depth Map</button>
+                    <button id="parallaxBtn" disabled>Parallax View</button>
+                </div>
+                <a id="downloadLink" class="download-link" href="#">Download Parallax Layers</a>
+            </div>
+        </div>
+        
+        <div class="api-info">
+            <a href="/docs">API Documentation</a> | 
+            <a href="/health">Health Check</a>
+        </div>
+    </div>
+
+    <script>
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const processBtn = document.getElementById('processBtn');
+        const status = document.getElementById('status');
+        const previewContainer = document.getElementById('previewContainer');
+        const previewImg = document.getElementById('previewImg');
+        const downloadLink = document.getElementById('downloadLink');
+        const layersSelect = document.getElementById('layers');
+        const depthBtn = document.getElementById('depthBtn');
+        const parallaxBtn = document.getElementById('parallaxBtn');
+        let parallaxContainer = null;
+        let parallaxScene = null;
+        let parallaxStatus = null;
+        
+        let selectedFile = null;
+        let currentJobId = null;
+        let parallaxLayers = [];
+        let parallaxMeta = null;
+        let animationId = null;
+        let smooth = {x:0,y:0}, raw = {x:0,y:0}, gyroOn = false;
+        
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                selectedFile = e.target.files[0];
+                uploadArea.querySelector('.upload-text').textContent = selectedFile.name;
+                processBtn.disabled = false;
+                status.className = 'status';
+                status.textContent = '';
+                previewContainer.classList.remove('show');
+                parallaxBtn.disabled = true;
+                // Reset parallax data for new image
+                parallaxMeta = null;
+                parallaxLayers = [];
+            }
+        });
+        
+        processBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+            
+            processBtn.disabled = true;
+            parallaxBtn.disabled = true;
+            status.className = 'status loading';
+            status.textContent = 'Uploading and processing...';
+            
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+            formData.append('n_layers', parseInt(layersSelect.value));
+            
+            try {
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Upload failed');
+                }
+                
+                const data = await response.json();
+                currentJobId = data.job_id;
+                
+                status.textContent = `Processing... Job ID: ${currentJobId}`;
+                
+                await checkStatus();
+            } catch (error) {
+                status.className = 'status error';
+                status.textContent = 'Error: ' + error.message;
+                processBtn.disabled = false;
+            }
+        });
+        
+        depthBtn.addEventListener('click', () => {
+            depthBtn.classList.add('active');
+            parallaxBtn.classList.remove('active');
+            previewImg.style.display = 'block';
+        });
+        
+        parallaxBtn.addEventListener('click', async () => {
+            depthBtn.classList.remove('active');
+            parallaxBtn.classList.add('active');
+            previewImg.style.display = 'none';
+            await loadParallax();
+        });
+        
+        async function checkStatus() {
+            while (true) {
+                try {
+                    const response = await fetch(`/status/${currentJobId}`);
+                    const data = await response.json();
+                    
+                    if (data.status === 'done') {
+                        status.className = 'status success';
+                        status.textContent = 'Processing complete!';
+                        
+                        previewImg.src = data.depth_preview_url;
+                        downloadLink.href = data.download_url;
+                        previewContainer.classList.add('show');
+                        parallaxBtn.disabled = false;
+                        processBtn.disabled = false;
+                        break;
+                    } else if (data.status === 'error') {
+                        status.className = 'status error';
+                        status.textContent = 'Error: ' + data.error;
+                        processBtn.disabled = false;
+                        break;
+                    } else {
+                        status.textContent = `Status: ${data.status}...`;
+                        await new Promise(resolve => setTimeout(resolve, 1000));
+                    }
+                } catch (error) {
+                    status.className = 'status error';
+                    status.textContent = 'Error: ' + error.message;
+                    processBtn.disabled = false;
+                    break;
+                }
+            }
+        }
+        
+        async function loadParallax() {
+            // If already loaded, just show
+            if (parallaxMeta && parallaxLayers.length > 0) {
+                showParallax();
+                return;
+            }
+            
+            try {
+                // Create parallax container first
+                showParallax();
+                
+                // Show loading state
+                if (parallaxStatus) {
+                    parallaxStatus.textContent = 'LOADING LAYERS...';
+                    parallaxStatus.style.display = 'block';
+                }
+                
+                // Fetch metadata
+                const metaRes = await fetch(`/metadata/${currentJobId}`);
+                if (!metaRes.ok) {
+                    throw new Error('Failed to fetch metadata');
+                }
+                parallaxMeta = await metaRes.json();
+                
+                // Clear and prepare scene
+                if (parallaxScene) {
+                    parallaxScene.innerHTML = '';
+                }
+                parallaxLayers = [];
+                
+                // Load all layers
+                const layerPromises = [];
+                for (let i = 0; i < parallaxMeta.n_layers; i++) {
+                    const div = document.createElement('div');
+                    div.className = 'parallax-layer';
+                    // Preload image before adding to scene
+                    const img = new Image();
+                    img.src = `/layers/${currentJobId}/${i}`;
+                    const layerPromise = new Promise((resolve) => {
+                        img.onload = () => {
+                            div.style.backgroundImage = `url('/layers/${currentJobId}/${i}')`;
+                            resolve();
+                        };
+                        img.onerror = () => {
+                            console.error(`Failed to load layer ${i}`);
+                            resolve();
+                        };
+                    });
+                    layerPromises.push(layerPromise);
+                    if (parallaxScene) {
+                        parallaxScene.appendChild(div);
+                    }
+                    parallaxLayers.push(div);
+                }
+                
+                // Wait for all layers to load
+                await Promise.all(layerPromises);
+                
+                if (parallaxStatus) {
+                    parallaxStatus.style.display = 'none';
+                }
+            } catch (error) {
+                console.error('Failed to load parallax:', error);
+                if (parallaxStatus) {
+                    parallaxStatus.textContent = 'ERROR LOADING LAYERS';
+                }
+                alert('Failed to load parallax view: ' + error.message);
+            }
+        }
+        
+        function showParallax() {
+            if (!parallaxContainer) {
+                parallaxContainer = document.createElement('div');
+                parallaxContainer.className = 'parallax-container';
+                parallaxContainer.innerHTML = `
+                    <div id="parallax-status">LOADING LAYERS…</div>
+                    <div id="parallax-scene"></div>
+                    <div id="parallax-ui">
+                        <button onclick="toggleGyro()">🌀 Enable Gyro</button>
+                        <button onclick="backToMain()">⬅ Back</button>
+                    </div>
+                `;
+                document.body.appendChild(parallaxContainer);
+                parallaxScene = document.getElementById('parallax-scene');
+                parallaxStatus = document.getElementById('parallax-status');
+            }
+            document.querySelector('.container').style.display = 'none';
+            parallaxContainer.classList.add('show');
+            window.addEventListener('mousemove', handleMouse);
+            window.addEventListener('touchmove', handleMouse, { passive: true });
+            window.addEventListener('touchstart', handleMouse, { passive: true });
+            requestAnimationFrame(animate);
+        }
+        
+        function backToMain() {
+            parallaxContainer.classList.remove('show');
+            document.querySelector('.container').style.display = 'flex';
+            window.removeEventListener('mousemove', handleMouse);
+            window.removeEventListener('touchmove', handleMouse);
+            window.removeEventListener('touchstart', handleMouse);
+            gyroOn = false;
+            // Cancel animation frame
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+            // Reset parallax data so next load starts fresh
+            parallaxMeta = null;
+            parallaxLayers = [];
+            // Remove the parallax container after transition
+            setTimeout(() => {
+                if (parallaxContainer && !parallaxContainer.classList.contains('show')) {
+                    document.body.removeChild(parallaxContainer);
+                    parallaxContainer = null;
+                    parallaxScene = null;
+                    parallaxStatus = null;
+                }
+            }, 300);
+        }
+        
+        function handleMouse(e) {
+            if (gyroOn) return;
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            raw.x = (clientX / window.innerWidth - 0.5) * 2;
+            raw.y = (clientY / window.innerHeight - 0.5) * 2;
+        }
+        
+        function animate() {
+            if (!parallaxContainer || !parallaxContainer.classList.contains('show')) {
+                animationId = null;
+                return;
+            }
+            
+            smooth.x += (raw.x - smooth.x) * 0.07;
+            smooth.y += (raw.y - smooth.y) * 0.07;
+            const maxPx = 28;
+            parallaxLayers.forEach((el, i) => {
+                const spd = parallaxMeta.speed_multipliers[i];
+                const tx = -smooth.x * maxPx * spd;
+                const ty = -smooth.y * maxPx * spd * 0.4;
+                el.style.transform = `translate(${tx}px, ${ty}px)`;
+            });
+            animationId = requestAnimationFrame(animate);
+        }
+        
+        async function toggleGyro() {
+            if (gyroOn) {
+                gyroOn = false;
+                return;
+            }
+            if (typeof DeviceOrientationEvent !== 'undefined' &&
+                typeof DeviceOrientationEvent.requestPermission === 'function') {
+                try {
+                    const perm = await DeviceOrientationEvent.requestPermission();
+                    if (perm !== 'granted') return;
+                } catch (e) {
+                    return;
+                }
+            }
+            window.addEventListener('deviceorientation', e => {
+                if (!gyroOn) return;
+                raw.x = Math.max(-1, Math.min(1, (e.gamma || 0) / 25));
+                raw.y = Math.max(-1, Math.min(1, (e.beta || 0) / 25));
+            });
+            gyroOn = true;
+        }
+    </script>
+</body>
+</html>
